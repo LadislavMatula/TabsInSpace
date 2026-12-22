@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="TabsInSpace.csproj">
+    <Deploy />
+  </Project>
+</Solution>
