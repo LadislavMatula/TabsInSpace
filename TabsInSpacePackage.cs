@@ -1,53 +1,158 @@
-using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Commanding;
+using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.Text.Editor;
+using Microsoft.VisualStudio.Text.Editor.Commanding.Commands;
+using Microsoft.VisualStudio.Text.Editor.OptionsExtensionMethods;
+using Microsoft.VisualStudio.Text.Operations;
+using Microsoft.VisualStudio.Utilities;
 using System;
-using System.Runtime.InteropServices;
-using System.Threading;
-using System.Threading.Tasks;
+using System.ComponentModel.Composition;
 
-namespace TabsInSpace
+[Export(typeof(ICommandHandler))]
+[ContentType("text")]
+[Name(nameof(TabsInSpaceCommandHandler))]
+internal sealed class TabsInSpaceCommandHandler 
+    : ICommandHandler<BackspaceKeyCommandArgs>
+    , ICommandHandler<LeftKeyCommandArgs>
+    , ICommandHandler<RightKeyCommandArgs>
+    , ICommandHandler<DeleteKeyCommandArgs>
 {
-    /// <summary>
-    /// This is the class that implements the package exposed by this assembly.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The minimum requirement for a class to be considered a valid package for Visual Studio
-    /// is to implement the IVsPackage interface and register itself with the shell.
-    /// This package uses the helper classes defined inside the Managed Package Framework (MPF)
-    /// to do it: it derives from the Package class that provides the implementation of the
-    /// IVsPackage interface and uses the registration attributes defined in the framework to
-    /// register itself and its components with the shell. These attributes tell the pkgdef creation
-    /// utility what data to put into .pkgdef file.
-    /// </para>
-    /// <para>
-    /// To get loaded into VS, the package must be referred by &lt;Asset Type="Microsoft.VisualStudio.VsPackage" ...&gt; in .vsixmanifest file.
-    /// </para>
-    /// </remarks>
-    [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
-    [Guid(TabsInSpacePackage.PackageGuidString)]
-    public sealed class TabsInSpacePackage : AsyncPackage
+    private readonly IEditorOperationsFactoryService _opsFactory;
+
+    [ImportingConstructor]
+    public TabsInSpaceCommandHandler(IEditorOperationsFactoryService opsFactory)
     {
-        /// <summary>
-        /// VSIXProject1 GUID string.
-        /// </summary>
-        public const string PackageGuidString = "75e5ceab-f404-442b-a4f7-a39203723d07";
+        _opsFactory = opsFactory;
+    }
+    public string DisplayName => "Tabs In Spaces";
+    private static int GetIndentSize(ITextView view) =>
+        view.Options.IsConvertTabsToSpacesEnabled()
+            ? Math.Max(1, view.Options.GetIndentSize())
+            : Math.Max(1, view.Options.GetTabSize());
+    public CommandState GetCommandState(BackspaceKeyCommandArgs args) => CommandState.Available;
+    public CommandState GetCommandState(LeftKeyCommandArgs args) => CommandState.Available;
+    public CommandState GetCommandState(RightKeyCommandArgs args) => CommandState.Available;
+    public CommandState GetCommandState(DeleteKeyCommandArgs args) => CommandState.Available;
+    public bool ExecuteCommand(BackspaceKeyCommandArgs args, CommandExecutionContext context)
+    {
+        var view = args.TextView;
+        if (!view.Selection.IsEmpty)
+            return false; // let VS handle selection delete
 
-        #region Package Members
+        var caret = view.Caret.Position.BufferPosition;
+        var line = caret.GetContainingLine();
+        int startCol = caret.Position - line.Start.Position;
+        int tabWidth = GetIndentSize(view);
 
-        /// <summary>
-        /// Initialization of the package; this method is called right after the package is sited, so this is the place
-        /// where you can put all the initialization code that rely on services provided by VisualStudio.
-        /// </summary>
-        /// <param name="cancellationToken">A cancellation token to monitor for initialization cancellation, which can occur when VS is shutting down.</param>
-        /// <param name="progress">A provider for progress updates.</param>
-        /// <returns>A task representing the async work of package initialization, or an already completed task if there is none. Do not return null from this method.</returns>
-        protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
+        // Only snap leading indentation (or contiguous spaces immediately left of caret)
+        int runStartCol = startCol;
+        string text = line.GetText();
+        while (runStartCol > 0 && text[runStartCol - 1] == ' ')
+            runStartCol--;
+
+        int spaceRun = startCol - runStartCol;
+        if (spaceRun < 2)
+            return false;
+
+        int remainder = startCol % tabWidth;
+        int deleteCount = remainder == 0
+            ? Math.Min(tabWidth, spaceRun)
+            : Math.Min(remainder, spaceRun);
+
+        if (deleteCount <= 1)
+            return false;
+
+        using (ITextEdit edit = view.TextBuffer.CreateEdit())
         {
-            // When initialized asynchronously, the current thread may be a background thread at this point.
-            // Do any initialization that requires the UI thread after switching to the UI thread.
-            await this.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var span = new Span(caret.Position - deleteCount, deleteCount);
+            edit.Delete(span);
+            edit.Apply();
         }
 
-        #endregion
+        return true; // handled
+    }
+    public bool ExecuteCommand(DeleteKeyCommandArgs args, CommandExecutionContext context)
+    {
+        var view = args.TextView;
+        if (!view.Selection.IsEmpty)
+            return false; // let VS handle selection delete
+
+        var caret = view.Caret.Position.BufferPosition;
+        var line = caret.GetContainingLine();
+        int startCol = caret.Position - line.Start.Position;
+        int tabWidth = GetIndentSize(view);
+
+        // Only snap leading indentation (or contiguous spaces immediately left of caret)
+        int runEndCol = startCol;
+        string text = line.GetText();
+        while (runEndCol < text.Length && text[runEndCol] == ' ')
+            runEndCol++;
+
+        int spaceRun = runEndCol - startCol;
+        if (spaceRun < 2)
+            return false;
+
+        int remainder = startCol % tabWidth;
+        int deleteCount = remainder == 0
+            ? Math.Min(tabWidth, spaceRun)
+            : Math.Min(remainder, spaceRun);
+
+        if (deleteCount <= 1)
+            return false;
+
+        using (ITextEdit edit = view.TextBuffer.CreateEdit())
+        {
+            var span = new Span(caret.Position - deleteCount, deleteCount);
+            edit.Delete(span);
+            edit.Apply();
+        }
+
+        return true; // handled
+    }
+    public bool ExecuteCommand(LeftKeyCommandArgs args, CommandExecutionContext context)
+        => MoveAcrossSpaces(args.TextView, direction: -1);
+    public bool ExecuteCommand(RightKeyCommandArgs args, CommandExecutionContext context)
+        => MoveAcrossSpaces(args.TextView, direction: +1); 
+    private static bool MoveAcrossSpaces(ITextView view, int direction)
+    {
+        if (!view.Selection.IsEmpty)
+            return false;
+
+        var caret = view.Caret.Position.BufferPosition;
+        var line = caret.GetContainingLine();
+        int col = caret.Position - line.Start.Position;
+        int tabWidth = GetIndentSize(view);
+        string text = line.GetText();
+
+        if (direction < 0 && col > 0 && text[col - 1] == ' ')
+        {
+            int start = col;
+            while (start > 0 && text[start - 1] == ' ') start--;
+            if (col - start >= tabWidth)
+            {
+                int targetCol = Math.Max(start, ((col - 1) / tabWidth) * tabWidth);
+                if (targetCol < col)
+                {
+                    view.Caret.MoveTo(new SnapshotPoint(line.Snapshot, line.Start + targetCol));
+                    return true;
+                }
+            }
+        }
+        else if (direction > 0 && col < line.Length && text[col] == ' ')
+        {
+            int end = col;
+            while (end < line.Length && text[end] == ' ') end++;
+            if (end - col >= tabWidth)
+            {
+                int targetCol = Math.Min(end, ((col / tabWidth) + 1) * tabWidth);
+                if (targetCol > col)
+                {
+                    view.Caret.MoveTo(new SnapshotPoint(line.Snapshot, line.Start + targetCol));
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

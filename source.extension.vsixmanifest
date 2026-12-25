@@ -1,18 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
-    <Identity Id="Company.VSIXProject1.2daa7207-4dc7-4895-85ce-bca272f8c1a0" Version="1.0" Language="en-US" Publisher="Metatron" />
-    <DisplayName>Company.VSIXProject1</DisplayName>
-    <Description>Basic vsix project</Description>
+    <Identity Id="TabsInSpace.Extension" Version="0.1.0" Language="en-US" Publisher="TabsInSpace" />
+    <DisplayName>TabsInSpace</DisplayName>
+    <Description xml:space="preserve">Treat space-based indentation like real tabs—Backspace, Delete, and arrow keys snap to tab stops.</Description>
+    <Tags>tabs, spaces, indentation, backspace, delete, editor</Tags>
   </Metadata>
-  <Installation ExtensionType="VSSDK">
-    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="|%CurrentProject%;GetInstallationTargetVersion|">
-    </InstallationTarget>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[18.0,19.0)" />
+    <InstallationTarget Id="Microsoft.VisualStudio.Pro" Version="[18.0,19.0)" />
+    <InstallationTarget Id="Microsoft.VisualStudio.Enterprise" Version="[18.0,19.0)" />
   </Installation>
   <Dependencies>
-    <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" d:Source="Manual" Version="[4.5,)" />
+    <Dependency Id="Microsoft.Framework.NRegistry" DisplayName="Microsoft.Framework.NRegistry" Version="[1.0,)" />
   </Dependencies>
-  <Prerequisites>
-    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="|%CurrentProject%;GetPrerequisiteTargetVersion|" DisplayName="Visual Studio core editor" />
-  </Prerequisites>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.VsPackage" Source="Project" ProjectName="TabsInSpace" Path="|TabsInSpace;pkgdef|" />
+    <Asset Type="Microsoft.VisualStudio.MefComponent" Source="Project" ProjectName="TabsInSpace" Path="|TabsInSpace|" />
+  </Assets>
 </PackageManifest>

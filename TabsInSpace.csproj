@@ -1,8 +1,22 @@
-<Project Sdk="Microsoft.VisualStudio.Sdk.Build">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>vs17_14</TargetFrameworks>
-    <GeneratePkgDefFile>False</GeneratePkgDefFile>
-    <ExtensionType>VSSDK</ExtensionType>
+    <TargetFramework>net472</TargetFramework>
+    <RootNamespace>TabsInSpace</RootNamespace>
+    <AssemblyName>TabsInSpace</AssemblyName>
     <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+    <IncludeAssemblyInVSIXContainer>true</IncludeAssemblyInVSIXContainer>
+    <CopyBuildOutputToOutputDirectory>true</CopyBuildOutputToOutputDirectory>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="18.*" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="18.*" PrivateAssets="all" />
+	<PackageReference Include="Microsoft.VisualStudio.Editor" Version="18.*" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.ComponentModel.Composition" />
+  </ItemGroup>
 </Project>
